@@ -1,0 +1,121 @@
+_schema-version: '3.1'
+ID: bookshop-java
+version: 1.0.0
+description: "CAP Java Bookshop Application"
+
+parameters:
+  enable-parallel-deployments: true
+
+build-parameters:
+  before-all:
+    - builder: custom
+      commands:
+        - npm ci
+        - npx cds build --production
+
+modules:
+  # ==========================================
+  # 1. MÓDULO: DATABASE DEPLOYER (HDI)
+  # ==========================================
+  - name: bookshop-java-db-deployer
+    type: hdb
+    path: db
+    build-parameters:
+      ignore:
+        - node_modules/
+    parameters:
+      buildpack: nodejs_buildpack
+      memory: 256M
+      disk-quota: 1024M
+    requires:
+      - name: bookshop-java-db
+      - name: bookshop-java-uaa
+
+  # ==========================================
+  # 2. MÓDULO: BACKEND JAVA SERVICE
+  # ==========================================
+  - name: bookshop-java-srv
+    type: java
+    path: srv
+    parameters:
+      buildpack: java_buildpack
+      memory: 1024M
+      disk-quota: 1024M
+      instances: 1
+    properties:
+      SPRING_PROFILES_ACTIVE: cloud
+      JBP_CONFIG_OPEN_JDK_JRE: '{ jre: { version: 21.+ } }'
+    build-parameters:
+      ignore:
+        - node_modules/
+      builder: custom
+      commands:
+        - mvn clean package -DskipTests=true
+      build-result: target/*-exec.jar
+    provides:
+      - name: srv-api
+        properties:
+          srv-url: ${default-url}
+    requires:
+      - name: bookshop-java-db
+      - name: bookshop-java-uaa
+
+  # ==========================================
+  # 3. MÓDULO: APP ROUTER (OPCIONAL)
+  # ==========================================
+  - name: bookshop-java-app
+    type: approuter.nodejs
+    path: app
+    parameters:
+      keep-existing-routes: true
+      disk-quota: 256M
+      memory: 256M
+    properties:
+      TENANT_HOST_PATTERN: "^(.*)-${space}-bookshop-java-app.${default-domain}"
+    requires:
+      - name: srv-api
+        group: destinations
+        properties:
+          name: srv-api
+          url: ~{srv-url}
+          forwardAuthToken: true
+      - name: bookshop-java-uaa
+    build-parameters:
+      ignore:
+        - node_modules/
+      builder: custom
+      commands:
+        - npm ci
+
+# ==========================================
+# RECURSOS (SERVICIOS)
+# ==========================================
+resources:
+  # SAP HANA HDI Container
+  - name: bookshop-java-db
+    type: com.sap.xs.hdi-container
+    parameters:
+      service: hana
+      service-plan: hdi-shared
+    properties:
+      hdi-service-name: ${service-name}
+
+  # XSUAA (Authentication & Authorization)
+  - name: bookshop-java-uaa
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: xsuaa
+      service-plan: application
+      path: ./xs-security.json
+      config:
+        xsappname: bookshop-java-${space}
+        tenant-mode: dedicated
+        role-collections:
+          - name: 'BookshopAdmin-${space}'
+            description: 'Administrador de Bookshop'
+            role-template-references:
+              - $XSAPPNAME.Admin
+          - name: 'BookshopUser-${space}'
+            description: 'Usuario de Bookshop'
+            role-template-references:
+              - $XSAPPNAME.User

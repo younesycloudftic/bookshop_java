@@ -1,0 +1,48 @@
+
+---
+spring:
+  config.activate.on-profile: default
+  sql.init.platform: h2
+cds:
+  data-source.auto-config.enabled: false
+  
+--- 
+# Perfil cloud (producción en CF)
+spring:
+  config:
+    activate:
+      on-profile: cloud
+
+# HANA detectado automáticamente via VCAP_SERVICES
+cds:
+  datasource:
+    auto-config:
+      enabled: true
+  
+  # Habilitar multitenancy (opcional)
+  multitenancy:
+    mtxs:
+      enabled: false
+  
+  # Configuración de seguridad
+  security:
+    authentication:
+      normalize-provider-tenant: true
+
+  cds:
+  index-page:
+    enabled: true     
+---
+management:
+  endpoint:
+    health:
+      show-components: always
+      probes.enabled: true
+  endpoints:
+    web:
+      exposure:
+        include: health
+  health:
+    defaults.enabled: false
+    ping.enabled: true
+    db.enabled: true

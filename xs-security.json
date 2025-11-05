@@ -1,0 +1,35 @@
+{
+  "xsappname": "bookshop-java",
+  "tenant-mode": "dedicated",
+  "description": "Security descriptor for Bookshop Java application",
+  "scopes": [
+    {
+      "name": "$XSAPPNAME.Admin",
+      "description": "Security descriptor for Bookshop Java application"
+    }
+  ],
+  "attributes": [],
+  "role-templates": [
+    {
+      "name": "Admin",
+      "description": "Security descriptor for Bookshop Java application",
+      "scope-references": [
+        "$XSAPPNAME.Admin"
+      ]
+    }
+  ],
+  "role-collections": [
+    {
+      "name": "BookshopAdmin",
+      "description": "Administradores de Bookshop",
+      "role-template-references": [
+        "$XSAPPNAME.Admin"
+      ]
+    }
+  ],
+  "oauth2-configuration": {
+    "redirect-uris": [
+            "https://oauth.pstmn.io/v1/callback",
+              "https://beaa7b4etrial-dev-ecomm-library-srv.cfapps.us10-001.hana.ondemand.com/**"
+    ]}
+}
